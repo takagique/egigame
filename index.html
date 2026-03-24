@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>エギゲーム</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f4f4f9; color: #333; text-align: center; margin: 0; padding: 20px; }
+        .screen { display: none; padding: 20px; background: white; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 400px; margin: 0 auto; }
+        .active { display: block; }
+        h1, h2, h3 { color: #ff4757; margin-top: 0; }
+        input[type="text"] { width: 80%; padding: 10px; margin: 5px 0; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        button { background-color: #ff4757; color: white; border: none; padding: 15px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; margin-top: 15px; width: 100%; font-weight: bold;}
+        button:active { background-color: #ff6b81; }
+        .secret-box { margin-top: 20px; padding: 20px; background: #2f3542; color: transparent; border-radius: 5px; user-select: none; transition: color 0.3s; line-height: 2; font-size: 18px;}
+        .secret-box:active { color: white; }
+        .vote-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; padding: 10px; background: #eee; border-radius: 5px; }
+        select { padding: 8px; border-radius: 5px; border: 1px solid #ccc; font-size: 14px;}
+        .result-text { font-size: 18px; font-weight: bold; margin: 10px 0; text-align: left; padding-left: 20px;}
+        .instruction { background-color: #fff3cd; color: #856404; padding: 10px; border-radius: 5px; margin-bottom: 15px; border: 1px solid #ffeeba;}
+        .ai-text { background: #e1f5fe; padding: 15px; border-radius: 5px; text-align: left; margin-top: 15px; font-weight: bold; min-height: 50px; line-height: 1.6;}
+        .settings-area { background: #f1f2f6; padding: 15px; border-radius: 5px; margin-bottom: 20px; text-align: left;}
+        .select-count { font-size: 16px; padding: 5px; margin-left: 10px; border-radius: 5px;}
+        /* 履歴が長くなってもスクロールできるようにする設定 */
+        .vote-history-area { max-height: 300px; overflow-y: auto; background: #fff; padding: 15px; border-radius: 5px; border: 2px dashed #ff4757; margin-top: 15px; text-align: left;}
+        .history-card { margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #eee; }
+        .history-card:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .history-q { color: #d63031; font-weight: bold; font-size: 15px; margin-bottom: 5px; }
+        .history-list { margin: 0; padding-left: 20px; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+    <div id="screen-top" class="screen active">
+        <h1 style="font-size: 40px; margin-bottom: 5px;">🦑</h1>
+        <h1 style="margin-top: 0;">エギゲーム</h1>
+        <p style="font-weight: bold; color: #ff4757;">〜 深夜のオトナ版 〜</p>
+        <p>合コンの真実を暴く匿名レビューゲーム</p>
+        <div style="font-size: 12px; color: #666; margin-bottom: 20px;">※完全オフライン動作版（通信不要）</div>
+        <button onclick="changeScreen('screen-register')">ゲームスタート</button>
+    </div>
+
+    <div id="screen-register" class="screen">
+        <h2>参加者登録</h2>
+        
+        <div class="settings-area">
+            <div style="margin-bottom: 10px;">
+                <label style="font-weight: bold; color: #2e86de;">👨 男子の人数:</label>
+                <select id="male-count" class="select-count" onchange="renderInputs()">
+                    <option value="2">2人</option>
+                    <option value="3" selected>3人</option>
+                    <option value="4">4人</option>
+                    <option value="5">5人</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-weight: bold; color: #ff6b81;">👩 女子の人数:</label>
+                <select id="female-count" class="select-count" onchange="renderInputs()">
+                    <option value="2">2人</option>
+                    <option value="3" selected>3人</option>
+                    <option value="4">4人</option>
+                    <option value="5">5人</option>
+                </select>
+            </div>
+        </div>
+
+        <p style="color: #2e86de; font-weight: bold;">男子の名前</p>
+        <div id="male-inputs"></div>
+        
+        <p style="color: #ff6b81; font-weight: bold; margin-top: 20px;">女子の名前</p>
+        <div id="female-inputs"></div>
+        
+        <button onclick="assignAlphabets()">アルファベットを割り当てる</button>
+    </div>
+
+    <div id="screen-secret-female" class="screen">
+        <h2>🤫 女子チーム確認</h2>
+        <div class="instruction">幹事は女子にスマホを渡してください。</div>
+        <p>女子の皆さん、下の黒い箱を<b>長押し</b>して「男子の正体」を確認してください。</p>
+        <div class="secret-box" id="secret-display-female"></div>
+        <button onclick="changeScreen('screen-secret-male')">確認完了！次は男子へ</button>
+    </div>
+
+    <div id="screen-secret-male" class="screen">
+        <h2>🤫 男子チーム確認</h2>
+        <div class="instruction">幹事は男子にスマホを渡してください。</div>
+        <p>男子の皆さん、下の黒い箱を<b>長押し</b>して「女子の正体」を確認してください。</p>
+        <div class="secret-box" id="secret-display-male"></div>
+        <button onclick="changeScreen('screen-game')">確認完了！ゲームへ進む</button>
+    </div>
+
+    <div id="screen-game" class="screen">
+        <h2>🎮 質問タイム</h2>
+        <button style="background-color: #1e90ff;" onclick="generateMockQuestion()" id="btn-ai-question">🎲 ランダムな質問を引く</button>
+        <div class="ai-text" id="question-display" style="font-size: 20px; text-align: center; color: #ff4757;">Q. （ボタンを押して質問を引いてください）</div>
+        
+        <div id="voting-area-container">
+            <h3 style="margin-top:20px;">女子の回答 (幹事が入力)</h3>
+            <div id="voting-rows"></div>
+        </div>
+        <button onclick="tallyVotes()">結果を記録して集計へ</button>
+    </div>
+
+    <div id="screen-review" class="screen">
+        <h2>📊 投票結果・履歴</h2>
+        
+        <div class="vote-history-area" id="history-display">
+            </div>
+
+        <button style="background-color: #1e90ff; margin-top: 15px;" onclick="generateMockReview()" id="btn-ai-review">🤖 今回の結果をAI風に分析</button>
+        <div class="ai-text" id="review-display" style="font-weight: normal;">※ここに面白分析が表示されます</div>
+
+        <button onclick="resetForNextQuestion()">次の質問へ</button>
+        <button style="background-color: #ffa502;" onclick="changeScreen('screen-result')">🎉 最終結果発表へ</button>
+    </div>
+
+    <div id="screen-result" class="screen">
+        <h2>🎉 運命の答え合わせ</h2>
+        <button onclick="revealIdentities()">正体を一斉公開する！</button>
+        <div id="reveal-display" style="margin-top: 25px; font-size: 20px; line-height: 1.8; text-align: left;"></div>
+        <button style="background-color: #747d8c; margin-top: 30px;" onclick="location.reload()">トップに戻る（リセット）</button>
+    </div>
+
+    <script>
+        // --- データの準備 ---
+        const ALPHABETS = ['A', 'B', 'C', 'D', 'E'];
+        let maleCount = 3;
+        let femaleCount = 3;
+        let mNames = [];
+        let fNames = [];
+        let voteCounts = [];
+        let currentQuestion = "";
+        
+        // ★【新機能】すべての履歴を記録するリスト
+        let voteHistory = []; 
+
+        // --- 🔞 攻めた大人向け質問リスト ---
+        const questionList = [
+            "友達になりたいのは？",
+            "ワンナイトを過ごしたいのは？",
+            "セックスがうまそうなのは？",
+            "一番性欲が強そうなのは？",
+            "キスが上手そうなのは？",
+            "酔ったらお持ち帰りできそうなのは？",
+            "ベッドの上で一番ドSっぽそうなのは？",
+            "ベッドの上で一番ドMっぽそうなのは？",
+            "実は今まで一番遊んできてそうなのは？",
+            "浮気しても絶対にバレなさそうなのは？",
+            "一番フェチが強そう（変態っぽそう）なのは？",
+            "お酒を飲んだら一番エロくなりそうなのは？",
+            "二人きりになったら豹変しそうなのは？",
+            "【少し真面目に】一番、恋人にしたいのは？"
+        ];
+
+        // --- 初期設定 ---
+        function renderInputs() {
+            maleCount = parseInt(document.getElementById('male-count').value);
+            femaleCount = parseInt(document.getElementById('female-count').value);
+            
+            let mHtml = ""; 
+            for (let i = 0; i < maleCount; i++) {
+                mHtml += `<input type="text" id="m${i}" placeholder="男子${i+1}">\n`;
+            }
+            let fHtml = "";
+            for (let i = 0; i < femaleCount; i++) {
+                fHtml += `<input type="text" id="f${i}" placeholder="女子${i+1}">\n`;
+            }
+            
+            document.getElementById('male-inputs').innerHTML = mHtml;
+            document.getElementById('female-inputs').innerHTML = fHtml;
+        }
+
+        function changeScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            window.scrollTo(0, 0);
+        }
+
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function assignAlphabets() {
+            mNames = []; fNames = []; voteHistory = []; // ゲーム開始時に履歴をリセット
+            
+            for (let i = 0; i < maleCount; i++) {
+                mNames.push(document.getElementById(`m${i}`).value || `男子${i+1}`);
+            }
+            for (let i = 0; i < femaleCount; i++) {
+                fNames.push(document.getElementById(`f${i}`).value || `女子${i+1}`);
+            }
+
+            shuffle(mNames); shuffle(fNames);
+
+            let mSecretHtml = ""; let fSecretHtml = "";
+            for (let i = 0; i < maleCount; i++) {
+                mSecretHtml += `男子${ALPHABETS[i]} = ${mNames[i]}<br>`;
+            }
+            for (let i = 0; i < femaleCount; i++) {
+                fSecretHtml += `女子${ALPHABETS[i]} = ${fNames[i]}<br>`;
+            }
+            document.getElementById('secret-display-female').innerHTML = mSecretHtml;
+            document.getElementById('secret-display-male').innerHTML = fSecretHtml;
+
+            buildVotingScreen();
+            changeScreen('screen-secret-female');
+        }
+
+        function buildVotingScreen() {
+            let voteHtml = "";
+            let optionsHtml = "";
+            for (let i = 0; i < maleCount; i++) {
+                optionsHtml += `<option value="${i}">男子${ALPHABETS[i]}</option>`;
+            }
+            for (let i = 0; i < femaleCount; i++) {
+                voteHtml += `
+                    <div class="vote-row">
+                        <span>女子${ALPHABETS[i]}の指名:</span> 
+                        <select id="vote-f${i}">${optionsHtml}</select>
+                    </div>`;
+            }
+            document.getElementById('voting-rows').innerHTML = voteHtml;
+        }
+
+        function generateMockQuestion() {
+            const btn = document.getElementById('btn-ai-question');
+            const display = document.getElementById('question-display');
+            btn.innerText = "🎲 抽選中...";
+            display.innerText = "質問を選んでいます...";
+            setTimeout(() => {
+                const randomIndex = Math.floor(Math.random() * questionList.length);
+                currentQuestion = "Q. " + questionList[randomIndex];
+                display.innerHTML = currentQuestion;
+                btn.innerText = "🎲 別の質問を引く";
+            }, 500);
+        }
+
+        // --- 投票を集計して履歴に蓄積する ---
+        function tallyVotes() {
+            voteCounts = new Array(maleCount).fill(0);
+            let currentVotes = []; 
+
+            // 今の投票をカウント
+            for (let i = 0; i < femaleCount; i++) {
+                let targetIdx = parseInt(document.getElementById(`vote-f${i}`).value);
+                voteCounts[targetIdx]++;
+                currentVotes.push({ fIdx: i, mIdx: targetIdx });
+            }
+
+            // ★【新機能】全履歴データに追加
+            voteHistory.push({
+                question: currentQuestion,
+                votes: currentVotes
+            });
+
+            // 履歴画面の作成
+            let historyHtml = `<div style="margin-bottom: 10px; font-weight: bold;">📜 過去の投票履歴 (${voteHistory.length}問目)</div>`;
+            
+            // 最新の質問が一番上に来るように履歴を逆順で表示
+            [...voteHistory].reverse().forEach((round, reverseIndex) => {
+                let actualRoundNum = voteHistory.length - reverseIndex;
+                let bgStyle = actualRoundNum === voteHistory.length ? 'background: #fff3f3; border: 2px solid #ff4757;' : 'background: #f1f2f6;'; // 最新の質問だけ目立たせる
+                
+                historyHtml += `<div class="history-card" style="padding: 10px; border-radius: 5px; margin-bottom: 10px; ${bgStyle}">`;
+                historyHtml += `<div class="history-q">第${actualRoundNum}問: ${round.question.replace('Q. ', '')}</div>`;
+                historyHtml += `<ul class="history-list">`;
+                round.votes.forEach(v => {
+                    historyHtml += `<li>女子${ALPHABETS[v.fIdx]} ➔ <b>男子${ALPHABETS[v.mIdx]}</b></li>`;
+                });
+                historyHtml += `</ul></div>`;
+            });
+
+            document.getElementById('history-display').innerHTML = historyHtml;
+            document.getElementById('review-display').innerText = "※ボタンを押すと分析が始まります";
+
+            changeScreen('screen-review');
+        }
+
+        function generateMockReview() {
+            const btn = document.getElementById('btn-ai-review');
+            const display = document.getElementById('review-display');
+            btn.innerText = "🤖 分析中...";
+            display.innerText = "AI風エンジンが結果を分析しています...";
+
+            setTimeout(() => {
+                let maxVotes = -1;
+                let topGuys = [];
+                for (let i = 0; i < maleCount; i++) {
+                    if (voteCounts[i] > maxVotes) {
+                        maxVotes = voteCounts[i];
+                        topGuys = [ALPHABETS[i]];
+                    } else if (voteCounts[i] === maxVotes) {
+                        topGuys.push(ALPHABETS[i]);
+                    }
+                }
+
+                let reviewText = "";
+                if (topGuys.length === 1) {
+                    reviewText = `今回の質問はダントツで男子${topGuys[0]}！女子からの熱い視線を独占していますが、過去の履歴と見比べると女子の心理が見えてくるかも…？`;
+                } else if (topGuys.length === maleCount) {
+                    reviewText = `見事に全員に票がバラけました！履歴を振り返ると、女子たちの好みが完全に分かれているのがわかりますね！`;
+                } else {
+                    reviewText = `男子${topGuys.join('と男子')}が同票でトップ！これまでの履歴の流れを変える激アツな展開です！`;
+                }
+
+                display.innerHTML = "🤖 <b>分析結果</b><br>" + reviewText;
+                btn.innerText = "🤖 別のレビューを見る";
+            }, 800);
+        }
+
+        function resetForNextQuestion() {
+            changeScreen('screen-game');
+            document.getElementById('question-display').innerText = "Q. （ボタンを押して質問を引いてください）";
+        }
+
+        // --- 最後の答え合わせ（全履歴を本名で大暴露！） ---
+        function revealIdentities() {
+            // 正体の公開
+            let revealHtml = "<div style='color:#333; padding-left: 20px;'>";
+            revealHtml += "<h3 style='color:#ff4757;'>【男子の正体】</h3>";
+            for (let i = 0; i < maleCount; i++) {
+                revealHtml += `男子${ALPHABETS[i]} ＝ <b>${mNames[i]}</b><br>`;
+            }
+            revealHtml += "<br><h3 style='color:#ff4757;'>【女子の正体】</h3>";
+            for (let i = 0; i < femaleCount; i++) {
+                revealHtml += `女子${ALPHABETS[i]} ＝ <b>${fNames[i]}</b><br>`;
+            }
+            revealHtml += "</div>";
+
+            // ★全履歴の本名暴露
+            revealHtml += `
+                <div style='margin-top: 30px; background: #ffeaa7; padding: 15px; border-radius: 5px; color: #2d3436;'>
+                    <h3 style='color: #d63031; margin-bottom: 15px; text-align: center;'>🚨 全質問のガチ投票先 大暴露 🚨</h3>
+            `;
+            
+            // 履歴を順番（1問目から）に表示する
+            voteHistory.forEach((round, index) => {
+                revealHtml += `<div style='margin-bottom: 20px; background: #fff; padding: 10px; border-radius: 5px; border: 1px dashed #e17055;'>`;
+                revealHtml += `<div style='font-weight: bold; font-size: 16px; margin-bottom: 5px; color: #d63031;'>第${index + 1}問: ${round.question.replace('Q. ', '')}</div>`;
+                revealHtml += `<ul style='padding-left: 20px; font-size: 16px; margin: 0;'>`;
+                
+                round.votes.forEach(v => {
+                    let fRealName = fNames[v.fIdx];
+                    let mRealName = mNames[v.mIdx];
+                    revealHtml += `<li style='margin-bottom: 5px;'>${fRealName} ➔ <b style='color:#d63031;'>${mRealName}</b></li>`;
+                });
+                revealHtml += `</ul></div>`;
+            });
+            
+            revealHtml += "</div>";
+
+            document.getElementById('reveal-display').innerHTML = revealHtml;
+        }
+
+        // ページ読み込み時に初期入力欄を作る
+        window.onload = renderInputs;
+    </script>
+</body>
+</html>
